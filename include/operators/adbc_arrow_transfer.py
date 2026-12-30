@@ -1,13 +1,18 @@
 """GenericTransfer subclass that loads the destination with ADBC Arrow ingest.
 
-Stock ``GenericTransfer`` always calls ``destination_hook.insert_rows``. That is
-row-based even when the dest conn type is ``adbc``, and ``AdbcHook.insert_rows``
-cannot bind PostgreSQL NUMERIC. This operator keeps the GenericTransfer
-interface (source/dest conn, SQL, preoperator, target_fields) but:
+Stock ``GenericTransfer`` always calls ``destination_hook.insert_rows``. That
+path still extracts with ``get_records`` (Python rows). Since arrow provider
+0.2.0, ``AdbcHook.insert_rows`` defaults to bulk ingest (``adbc_ingest``), so
+the dest write is no longer the old bind/executemany loop — but the source
+read is still row-oriented. This operator keeps the GenericTransfer interface
+and:
 
 * extracts via ``fetch_arrow_table`` when the source hook is ``AdbcHook``,
   otherwise ``get_records`` plus an Arrow conversion
 * appends with ``cursor.adbc_ingest`` and ``conn.commit``
+
+Airflow's ``replace`` on ``insert_rows`` means row upsert (conflict clause);
+ADBC ingest ``mode="replace"`` recreates the table — different meanings.
 """
 
 from __future__ import annotations

@@ -212,12 +212,16 @@ if [ -f include/results/bench_arrow_transfer.json ]; then
 fi
 
 if [ -f include/results/bench_capability_transfer.json ]; then
-    echo "--- AIP Phase-2: stock GenericTransfer vs both-ends RecordBatch ---"
+    echo "--- Transfer compare: stock GT vs Capability vs AdbcArrow vs COPY ---"
     jq -r '
-        "Stock GenericTransfer ADBC (row path): \(.stock_generic_transfer_adbc_row_path.duration_seconds)s  \(.stock_generic_transfer_adbc_row_path.rows_per_second) rows/s",
-        "CapabilityGenericTransfer ADBC (columnar): \(.capability_generic_transfer_adbc_columnar.duration_seconds)s  \(.capability_generic_transfer_adbc_columnar.rows_per_second) rows/s",
-        "AdbcArrowTransfer dest ingest (continuity): \(.adbc_arrow_transfer_dest_ingest.duration_seconds)s  \(.adbc_arrow_transfer_dest_ingest.rows_per_second) rows/s",
-        "Speedup columnar vs stock GT: \(.speedup_columnar_vs_stock_gt)x"
+        "Stock GenericTransfer libpq: \(.stock_generic_transfer_libpq.duration_seconds)s  \(.stock_generic_transfer_libpq.rows_per_second) rows/s",
+        "Stock GenericTransfer ADBC:  \(.stock_generic_transfer_adbc.duration_seconds)s  \(.stock_generic_transfer_adbc.rows_per_second) rows/s",
+        "Stock GenericTransfer ODBC:  \(.stock_generic_transfer_odbc.duration_seconds)s  \(.stock_generic_transfer_odbc.rows_per_second) rows/s",
+        "CapabilityGenericTransfer RecordBatch: \(.capability_generic_transfer_adbc_columnar.duration_seconds)s  \(.capability_generic_transfer_adbc_columnar.rows_per_second) rows/s",
+        "AdbcArrowTransfer dest ingest: \(.adbc_arrow_transfer_dest_ingest.duration_seconds)s  \(.adbc_arrow_transfer_dest_ingest.rows_per_second) rows/s",
+        "PostgresCopyTransfer COPY→COPY: \(.postgres_copy_transfer.duration_seconds)s  \(.postgres_copy_transfer.rows_per_second) rows/s",
+        "Best stock baseline: \(.best_stock_baseline)",
+        "Speedup columnar vs best stock: \(.speedup_columnar_vs_best_stock)x"
     ' include/results/bench_capability_transfer.json
     echo ""
 fi

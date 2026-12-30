@@ -1,0 +1,21 @@
+{
+  "benchmark": "bench_bulk_insert",
+  "timestamp": "2026-12-30T21:00:57.700648",
+  "traditional": {
+    "duration_seconds": 23.806,
+    "rows_processed": 1000000,
+    "rows_per_second": 42006.06
+  },
+  "adbc": {
+    "duration_seconds": 2.015,
+    "rows_processed": 1000000,
+    "rows_per_second": 496323.52
+  },
+  "speedup": 11.82,
+  "metadata": {
+    "method": "bulk_insert",
+    "batch_size_traditional": 1000,
+    "database": "PostgreSQL 18",
+    "row_count": 1000000
+  }
+}

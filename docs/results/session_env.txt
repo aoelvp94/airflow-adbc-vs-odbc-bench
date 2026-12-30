@@ -1,0 +1,16 @@
+date_utc=2026-12-30T20:37:26Z
+uname=Linux cursor 6.12.120+ #1 SMP PREEMPT_DYNAMIC Tue Dec 29 02:34:56 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+nproc=4
+cpu=Intel(R) Xeon(R) Processor
+mem_gib=16
+airflow 3.4.1
+arrow_provider 0.2.0
+common_sql 3.2.0
+postgres_provider 7.1.2
+odbc_provider 4.13.2
+standard_provider 1.22.1
+adbc_manager 1.13.0
+adbc_postgresql 1.13.0
+pyarrow 25.0.1
+duckdb 2.0.1
+postgres_server_version=18.7 (Debian 18.7-1.pgdg13+5)

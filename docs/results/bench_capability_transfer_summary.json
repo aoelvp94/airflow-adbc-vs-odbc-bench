@@ -1,0 +1,108 @@
+{
+  "benchmark": "bench_capability_transfer_summary",
+  "row_count": 1000000,
+  "warmup_runs": 1,
+  "measured_runs": 5,
+  "paths": {
+    "stock_generic_transfer_libpq": {
+      "n": 5,
+      "median_seconds": 18.869,
+      "min_seconds": 17.869,
+      "max_seconds": 20.476,
+      "mean_seconds": 19.151,
+      "stdev_seconds": 1.13,
+      "samples": [
+        18.376,
+        20.476,
+        18.869,
+        17.869,
+        20.167
+      ]
+    },
+    "stock_generic_transfer_adbc": {
+      "n": 5,
+      "median_seconds": 8.601,
+      "min_seconds": 7.954,
+      "max_seconds": 8.758,
+      "mean_seconds": 8.458,
+      "stdev_seconds": 0.331,
+      "samples": [
+        8.758,
+        8.299,
+        8.679,
+        7.954,
+        8.601
+      ]
+    },
+    "stock_generic_transfer_odbc": {
+      "n": 5,
+      "median_seconds": 81.124,
+      "min_seconds": 78.659,
+      "max_seconds": 83.67,
+      "mean_seconds": 81.249,
+      "stdev_seconds": 2.25,
+      "samples": [
+        83.348,
+        83.67,
+        79.443,
+        81.124,
+        78.659
+      ]
+    },
+    "capability_generic_transfer_adbc_columnar": {
+      "n": 5,
+      "median_seconds": 3.088,
+      "min_seconds": 3.074,
+      "max_seconds": 3.292,
+      "mean_seconds": 3.14,
+      "stdev_seconds": 0.094,
+      "samples": [
+        3.17,
+        3.074,
+        3.076,
+        3.292,
+        3.088
+      ]
+    },
+    "adbc_arrow_transfer_dest_ingest": {
+      "n": 5,
+      "median_seconds": 4.01,
+      "min_seconds": 3.943,
+      "max_seconds": 4.108,
+      "mean_seconds": 4.021,
+      "stdev_seconds": 0.075,
+      "samples": [
+        4.089,
+        4.01,
+        4.108,
+        3.957,
+        3.943
+      ]
+    },
+    "postgres_copy_transfer": {
+      "n": 5,
+      "median_seconds": 3.124,
+      "min_seconds": 2.935,
+      "max_seconds": 3.469,
+      "mean_seconds": 3.138,
+      "stdev_seconds": 0.205,
+      "samples": [
+        3.124,
+        3.469,
+        2.935,
+        3.01,
+        3.152
+      ]
+    }
+  },
+  "headline": {
+    "best_stock_baseline": "adbc",
+    "best_stock_median_seconds": 8.601,
+    "columnar_median_seconds": 3.088,
+    "speedup_columnar_vs_best_stock": 2.79,
+    "speedup_columnar_vs_libpq": 6.11,
+    "speedup_columnar_vs_adbc": 2.79,
+    "speedup_copy_vs_best_stock": 2.75
+  },
+  "hardware_note": "see BENCHMARK.md for host/CPU/RAM recorded with this session"
+}

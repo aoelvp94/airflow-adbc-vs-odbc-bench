@@ -46,3 +46,12 @@ include/data/*.tsv
 # OS
 .DS_Store
 Thumbs.db
+
+# Live JSON under include/results/ stays ignored; committed snapshots + charts:
+#   docs/results/*.json / *.jsonl / session_env.txt
+#   docs/images/*.png
+include/results/archive/**/*.json
+include/results/*_runs.jsonl
+include/results/*_summary.json
+include/results/session_env.txt
+include/results/_ti_duration_*.json

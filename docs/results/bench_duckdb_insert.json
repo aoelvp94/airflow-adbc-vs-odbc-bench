@@ -1,0 +1,24 @@
+{
+  "benchmark": "bench_duckdb_insert",
+  "timestamp": "2026-12-30T21:17:23.625255",
+  "traditional": {
+    "duration_seconds": 427.291,
+    "rows_processed": 1000000,
+    "rows_per_second": 2340.32
+  },
+  "adbc": {
+    "duration_seconds": 0.325,
+    "rows_processed": 1000000,
+    "rows_per_second": 3081378.04
+  },
+  "speedup": 1316.65,
+  "metadata": {
+    "engine": "duckdb",
+    "duckdb_version": "2.0.1",
+    "layer": "hook",
+    "traditional": "duckdb Python API executemany",
+    "adbc": "AdbcHook / adbc_driver_duckdb Arrow ingest",
+    "path": "/opt/airflow/include/data/bench.duckdb",
+    "row_count": 1000000
+  }
+}

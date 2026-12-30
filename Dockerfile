@@ -1,5 +1,5 @@
-# Official Airflow 3.3.2 image (apache-airflow-providers-apache-arrow requires >=2.11.0).
-FROM apache/airflow:3.3.2-python3.12
+# Official Airflow 3.4.1 image (apache-airflow-providers-apache-arrow 0.2.0).
+FROM apache/airflow:3.4.1-python3.12
 
 USER root
 
@@ -24,9 +24,8 @@ RUN apt-get update \
 
 USER airflow
 
-# constraints-3.3.2 / Python 3.12. Arrow provider is not in that file; pip still
-# installs it from requirements.txt at the pinned version.
-ARG AIRFLOW_VERSION=3.3.2
+# constraints-3.4.1 / Python 3.12.
+ARG AIRFLOW_VERSION=3.4.1
 ARG CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
 
 COPY requirements.txt /requirements.txt

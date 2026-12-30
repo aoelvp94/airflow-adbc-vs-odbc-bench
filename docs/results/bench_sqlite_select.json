@@ -1,0 +1,23 @@
+{
+  "benchmark": "bench_sqlite_select",
+  "timestamp": "2026-12-30T21:17:42.782022",
+  "traditional": {
+    "duration_seconds": 1.26,
+    "rows_processed": 1000000,
+    "rows_per_second": 793677.98
+  },
+  "adbc": {
+    "duration_seconds": 0.479,
+    "rows_processed": 1000000,
+    "rows_per_second": 2089721.99
+  },
+  "speedup": 2.63,
+  "metadata": {
+    "engine": "sqlite",
+    "layer": "hook",
+    "traditional": "sqlite3 fetchall",
+    "adbc": "AdbcHook / fetch_arrow_table",
+    "path": "/opt/airflow/include/data/bench.sqlite",
+    "row_count": 1000000
+  }
+}

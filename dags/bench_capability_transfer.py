@@ -1,17 +1,23 @@
 """
-Benchmark: AIP Phase-2 capability GenericTransfer vs stock row GenericTransfer.
+Benchmark: stock transfers vs Arrow helpers vs native Postgres COPY.
 
 Local stubs only (include/protocols, include/adapters, include/operators).
 Does not modify apache/airflow.
 
-Matrix (same extract SQL / same N, serialized on LocalExecutor):
-- Stock GenericTransfer Adbc -> Adbc (get_records + insert_rows; baseline)
-- CapabilityGenericTransfer Adbc -> Adbc (RecordBatch E2E when both ends advertise)
-- AdbcArrowTransfer Adbc -> Adbc (existing dest-only adbc_ingest; continuity)
+Timed matrix (same extract SQL / same N, serialized on LocalExecutor):
+- Stock GenericTransfer libpq → libpq (best stock baseline for headline ratios)
+- Stock GenericTransfer Adbc → Adbc (dest insert_rows; since arrow provider 0.2.0
+  that defaults to adbc_ingest bulk ingest — still a row extract on the source)
+- Stock GenericTransfer Odbc → Odbc (row protocol reference)
+- CapabilityGenericTransfer Adbc → Adbc (both-ends RecordBatch when advertised)
+- AdbcArrowTransfer Adbc → Adbc (dest-only adbc_ingest)
+- PostgresCopyTransfer libpq → libpq (streaming COPY OUT→IN reference)
 
 Post-load (not timed): COUNT == N and payload digest vs bench_source.
-Stock GT ADBC dest stores price as float8 (insert_rows cannot bind NUMERIC);
-compared with CAST(price AS numeric(10, 2)).
+Stock GT ADBC/ODBC dests keep price as float8: ODBC cannot bind float into
+NUMERIC, and AdbcHook.insert_rows → adbc_ingest cannot COPY Arrow string
+(opaque numeric) into PostgreSQL numeric (type mapping). Compared with
+CAST(price AS numeric(10, 2)).
 """
 
 from datetime import datetime
@@ -32,6 +38,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "include"))
 from operators.adbc_arrow_transfer import AdbcArrowTransfer
 from operators.capability_generic_transfer import CapabilityGenericTransfer
+from operators.postgres_copy_transfer import PostgresCopyTransfer
 from utils.benchmark_utils import (
     DEFAULT_ROW_COUNT,
     duration_entry,
@@ -44,11 +51,14 @@ from utils.benchmark_utils import (
 from utils.verify_load import verify_copy_vs_source
 
 CAP_TABLES = (
+    "bench_cap_gt_libpq",
     "bench_cap_gt_adbc",
+    "bench_cap_gt_odbc",
     "bench_cap_columnar",
     "bench_cap_arrow",
+    "bench_cap_copy",
 )
-FLOAT8_DEST_TABLES = frozenset({"bench_cap_gt_adbc"})
+FLOAT8_DEST_TABLES = frozenset({"bench_cap_gt_adbc", "bench_cap_gt_odbc"})
 
 INSERT_COLUMNS = [
     "product_name",
@@ -102,7 +112,7 @@ def setup_capability_tables(**context):
 
 
 def verify_capability_loads(**context):
-    """COUNT dest rows; all three copy paths must match bench_source. Not timed."""
+    """COUNT dest rows; all copy paths must match bench_source. Not timed."""
     expected = _row_count()
     hook = PostgresHook(postgres_conn_id="postgres_traditional")
     verify_copy_vs_source(
@@ -121,30 +131,61 @@ def verify_capability_loads(**context):
 
 
 def save_capability_results(**context):
-    """Persist TaskInstance durations for the Phase-2 comparison."""
+    """Persist TaskInstance durations for the transfer comparison."""
     row_count = _row_count()
-    gt = read_operator_duration("stock_generic_transfer_adbc")
+    gt_libpq = read_operator_duration("stock_generic_transfer_libpq")
+    gt_adbc = read_operator_duration("stock_generic_transfer_adbc")
+    gt_odbc = read_operator_duration("stock_generic_transfer_odbc")
     columnar = read_operator_duration("capability_transfer_adbc")
     arrow = read_operator_duration("adbc_arrow_transfer_adbc")
+    copy = read_operator_duration("postgres_copy_transfer")
+
+    # Headline vs best stock baseline (min of libpq / ADBC / ODBC GenericTransfer).
+    stock_times = {
+        "libpq": gt_libpq,
+        "adbc": gt_adbc,
+        "odbc": gt_odbc,
+    }
+    best_stock_name = min(stock_times, key=stock_times.get)
+    best_stock = stock_times[best_stock_name]
+
     write_benchmark_json(
         "bench_capability_transfer",
         {
             "row_count": row_count,
-            "stock_generic_transfer_adbc_row_path": duration_entry(gt, row_count),
+            "stock_generic_transfer_libpq": duration_entry(gt_libpq, row_count),
+            "stock_generic_transfer_adbc": duration_entry(gt_adbc, row_count),
+            "stock_generic_transfer_odbc": duration_entry(gt_odbc, row_count),
             "capability_generic_transfer_adbc_columnar": duration_entry(
                 columnar, row_count
             ),
             "adbc_arrow_transfer_dest_ingest": duration_entry(arrow, row_count),
-            "speedup_columnar_vs_stock_gt": round(gt / columnar, 2) if columnar else 0,
+            "postgres_copy_transfer": duration_entry(copy, row_count),
+            "best_stock_baseline": best_stock_name,
+            "speedup_columnar_vs_best_stock": (
+                round(best_stock / columnar, 2) if columnar else 0
+            ),
+            "speedup_columnar_vs_stock_libpq": (
+                round(gt_libpq / columnar, 2) if columnar else 0
+            ),
+            "speedup_columnar_vs_stock_adbc": (
+                round(gt_adbc / columnar, 2) if columnar else 0
+            ),
+            "speedup_copy_vs_best_stock": (
+                round(best_stock / copy, 2) if copy else 0
+            ),
             "metadata": {
                 "layer": "operator",
-                "aip": "phase-2-local-stub",
                 "note": (
-                    "Stock GenericTransfer dest-writes with insert_rows even when "
-                    "conn type is adbc. CapabilityGenericTransfer streams "
-                    "RecordBatches when both wrapped AdbcHooks advertise "
-                    "RecordBatchReadable + RecordBatchWritable. AdbcArrowTransfer "
-                    "is dest-only adbc_ingest (kept for continuity)."
+                    "Since apache-airflow-providers-apache-arrow 0.2.0, "
+                    "AdbcHook.insert_rows defaults to adbc_ingest bulk ingest "
+                    "(#76363). Stock GenericTransfer still extracts with "
+                    "get_records (Python rows) before that dest write. "
+                    "CapabilityGenericTransfer streams RecordBatches when both "
+                    "ends advertise the local protocols. PostgresCopyTransfer is "
+                    "a local COPY OUT→IN reference (see #77606 / #77978), not "
+                    "upstream. Headline speedups use the best stock "
+                    "GenericTransfer baseline (libpq / ADBC / ODBC)."
                 ),
             },
         },
@@ -163,13 +204,13 @@ with DAG(
     "bench_capability_transfer",
     default_args=default_args,
     description=(
-        "AIP Phase-2 demo: stock GenericTransfer row path vs both-ends "
-        "RecordBatch CapabilityGenericTransfer vs AdbcArrowTransfer"
+        "Transfer compare: stock GenericTransfer (libpq/ADBC/ODBC) vs "
+        "both-ends RecordBatch vs AdbcArrowTransfer vs Postgres COPY stream"
     ),
     schedule=None,
     start_date=datetime(2024, 1, 1),
     catchup=False,
-    tags=["benchmark", "adbc", "transfer", "aip"],
+    tags=["benchmark", "adbc", "transfer"],
 ) as dag:
     setup = PythonOperator(
         task_id="setup_capability_tables",
@@ -187,13 +228,33 @@ with DAG(
     )
     insert_fields = {"target_fields": INSERT_COLUMNS}
 
-    stock_gt = GenericTransfer(
+    stock_gt_libpq = GenericTransfer(
+        task_id="stock_generic_transfer_libpq",
+        source_conn_id="postgres_traditional",
+        destination_conn_id="postgres_traditional",
+        destination_table="bench_cap_gt_libpq",
+        sql=extract_sql,
+        preoperator="TRUNCATE TABLE bench_cap_gt_libpq",
+        insert_args=insert_fields,
+        on_success_callback=record_operator_duration,
+    )
+    stock_gt_adbc = GenericTransfer(
         task_id="stock_generic_transfer_adbc",
         source_conn_id="postgres_adbc",
         destination_conn_id="postgres_adbc",
         destination_table="bench_cap_gt_adbc",
         sql=extract_sql_float8,
         preoperator="TRUNCATE TABLE bench_cap_gt_adbc",
+        insert_args=insert_fields,
+        on_success_callback=record_operator_duration,
+    )
+    stock_gt_odbc = GenericTransfer(
+        task_id="stock_generic_transfer_odbc",
+        source_conn_id="postgres_odbc",
+        destination_conn_id="postgres_odbc",
+        destination_table="bench_cap_gt_odbc",
+        sql=extract_sql_float8,
+        preoperator="TRUNCATE TABLE bench_cap_gt_odbc",
         insert_args=insert_fields,
         on_success_callback=record_operator_duration,
     )
@@ -217,6 +278,16 @@ with DAG(
         insert_args=insert_fields,
         on_success_callback=record_operator_duration,
     )
+    copy_xfer = PostgresCopyTransfer(
+        task_id="postgres_copy_transfer",
+        source_conn_id="postgres_traditional",
+        destination_conn_id="postgres_traditional",
+        destination_table="bench_cap_copy",
+        sql=extract_sql,
+        preoperator="TRUNCATE TABLE bench_cap_copy",
+        insert_args=insert_fields,
+        on_success_callback=record_operator_duration,
+    )
 
     verify = PythonOperator(
         task_id="verify_capability_loads",
@@ -228,7 +299,14 @@ with DAG(
     )
 
     # Serialize timed tasks so LocalExecutor does not overlap 1e6-row jobs.
-    timed = [stock_gt, capability, arrow]
+    timed = [
+        stock_gt_libpq,
+        stock_gt_adbc,
+        stock_gt_odbc,
+        capability,
+        arrow,
+        copy_xfer,
+    ]
     setup >> timed[0]
     for left, right in zip(timed, timed[1:]):
         left >> right
