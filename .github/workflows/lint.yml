@@ -25,9 +25,9 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.12.txt"
-          # Arrow provider 0.1.1 requires apache-airflow>=2.11.0; pin AF 3.3.2 with official constraints.
-          pip install "apache-airflow==3.3.2" --constraint "${CONSTRAINT_URL}"
+          CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt"
+          # Pin AF 3.4.1 and official constraints so provider pins in requirements.txt resolve.
+          pip install "apache-airflow==3.4.1" --constraint "${CONSTRAINT_URL}"
           pip install -r requirements.txt --constraint "${CONSTRAINT_URL}"
 
       - name: Lint with flake8
