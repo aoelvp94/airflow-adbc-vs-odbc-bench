@@ -13,7 +13,7 @@ live only under
 
 | Item | Value |
 | --- | --- |
-| Host | Cursor cloud VM, Linux 6.12.120+ x86_64 |
+| Host | 4 vCPU / ~16 GiB cloud VM, Linux 6.12.120+ x86_64 |
 | CPU | 4 vCPU, Intel Xeon (1 thread per core) |
 | Memory | ~16 GiB |
 | Date (UTC) | 2026-12-30 |
@@ -51,20 +51,20 @@ DAG: `bench_capability_transfer`. Driver: `just bench-transfer` →
 
 | Path | Median (s) | Min (s) | Max (s) | Mean (s) | Stdev (s) | Samples |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Stock `GenericTransfer` ODBC | 81.124 | 78.659 | 83.670 | 81.249 | 2.250 | 83.348, 83.670, 79.443, 81.124, 78.659 |
-| Stock `GenericTransfer` libpq | 18.869 | 17.869 | 20.476 | 19.151 | 1.130 | 18.376, 20.476, 18.869, 17.869, 20.167 |
-| Stock `GenericTransfer` ADBC | **8.601** | 7.954 | 8.758 | 8.458 | 0.331 | 8.758, 8.299, 8.679, 7.954, 8.601 |
-| `AdbcArrowTransfer` dest ingest | 4.010 | 3.943 | 4.108 | 4.021 | 0.075 | 4.089, 4.010, 4.108, 3.957, 3.943 |
-| `CapabilityGenericTransfer` RecordBatch | **3.088** | 3.074 | 3.292 | 3.140 | 0.094 | 3.170, 3.074, 3.076, 3.292, 3.088 |
-| `PostgresCopyTransfer` COPY→COPY | 3.124 | 2.935 | 3.469 | 3.138 | 0.205 | 3.124, 3.469, 2.935, 3.010, 3.152 |
+| stock GenericTransfer (ODBC) | 81.124 | 78.659 | 83.670 | 81.249 | 2.250 | 83.348, 83.670, 79.443, 81.124, 78.659 |
+| stock GenericTransfer (libpq) | 18.869 | 17.869 | 20.476 | 19.151 | 1.130 | 18.376, 20.476, 18.869, 17.869, 20.167 |
+| stock GenericTransfer (ADBC) | **8.601** | 7.954 | 8.758 | 8.458 | 0.331 | 8.758, 8.299, 8.679, 7.954, 8.601 |
+| Arrow write only (`AdbcArrowTransfer`) | 4.010 | 3.943 | 4.108 | 4.021 | 0.075 | 4.089, 4.010, 4.108, 3.957, 3.943 |
+| Arrow end-to-end (`CapabilityGenericTransfer`) | **3.088** | 3.074 | 3.292 | 3.140 | 0.094 | 3.170, 3.074, 3.076, 3.292, 3.088 |
+| Postgres COPY→COPY (`PostgresCopyTransfer`) | 3.124 | 2.935 | 3.469 | 3.138 | 0.205 | 3.124, 3.469, 2.935, 3.010, 3.152 |
 
 ### Headline ratios (medians)
 
 | Comparison | Ratio |
 | --- | ---: |
-| Capability vs **best stock** (ADBC) | **2.79×** |
-| Capability vs stock libpq | 6.11× |
-| Capability vs stock ADBC | 2.79× |
+| Arrow end-to-end vs **best stock** (ADBC) | **2.79×** |
+| Arrow end-to-end vs stock libpq | 6.11× |
+| Arrow end-to-end vs stock ADBC | 2.79× |
 | COPY vs best stock (ADBC) | 2.75× |
 
 Best stock baseline = min(libpq, ADBC, ODBC) = **ADBC**. Charts:
@@ -75,14 +75,14 @@ Best stock baseline = min(libpq, ADBC, ODBC) = **ADBC**. Charts:
 
 | Path | Extract | Dest write |
 | --- | --- | --- |
-| Stock GT libpq / ODBC / ADBC | `get_records` (Python rows) | `insert_rows` (ADBC → bulk `adbc_ingest` since 0.2.0) |
-| `AdbcArrowTransfer` | Arrow table / batches | `adbc_ingest` |
-| `CapabilityGenericTransfer` | `get_record_batches` when both ends advertise | `insert_record_batches` → `adbc_ingest` |
-| `PostgresCopyTransfer` | `COPY (sql) TO STDOUT` | `COPY table FROM STDIN` |
+| stock GenericTransfer (libpq / ODBC / ADBC) | `get_records` (Python rows) | `insert_rows` (ADBC → bulk `adbc_ingest` since 0.2.0) |
+| Arrow write only (`AdbcArrowTransfer`) | Arrow table / batches | `adbc_ingest` |
+| Arrow end-to-end (`CapabilityGenericTransfer`) | `get_record_batches` when both ends support it | `insert_record_batches` → `adbc_ingest` |
+| Postgres COPY→COPY (`PostgresCopyTransfer`) | `COPY (sql) TO STDOUT` | `COPY table FROM STDIN` |
 
-Stock GT ADBC/ODBC dest tables store `price` as `float8` (ODBC cannot bind
-float into NUMERIC; ADBC ingest of opaque Arrow decimal/string into Postgres
-`numeric` needs care — arrow-adbc#5183). Verify CAST-compares to
+Stock ADBC/ODBC GenericTransfer dest tables store `price` as `float8` (ODBC
+cannot bind float into NUMERIC; ADBC ingest of opaque Arrow decimal/string into
+Postgres `numeric` needs care — arrow-adbc#5183). Verify CAST-compares to
 `bench_source`.
 
 ---
@@ -93,15 +93,15 @@ float into NUMERIC; ADBC ingest of opaque Arrow decimal/string into Postgres
 | --- | --- | --- |
 | Airflow | 3.3.2 | 3.4.1 |
 | Arrow provider | 0.1.1 | **0.2.0** (bulk ingest) |
-| Stock GT ADBC | ~28–31 s (`executemany`-style) | **~8.6 s** (bulk ingest) |
-| Stock GT libpq | ~14.3 s | ~18.9 s |
-| Capability | ~2.8 s | ~3.1 s |
+| stock GenericTransfer (ADBC) | ~28–31 s (`executemany`-style) | **~8.6 s** (bulk ingest) |
+| stock GenericTransfer (libpq) | ~14.3 s | ~18.9 s |
+| Arrow end-to-end | ~2.8 s | ~3.1 s |
 | Headline vs best stock | 11.35× vs stock ADBC only (libpq was faster but unused in the ratio) | **2.79×** vs stock ADBC (now the true best stock) |
 | COPY reference | absent | ~3.1 s |
 | Repetitions | n=1 | warmup + **n=5** |
 
-Capability wall time is similar; the stock ADBC baseline moved. That is the
-story.
+Arrow end-to-end wall time is similar; the stock ADBC baseline moved. That is
+the story.
 
 Open upstream note: apache/airflow#76921 discusses column-order bugs in
 AdbcHook bulk ingest — watch that if you rely on stock `insert_rows` with
@@ -130,7 +130,7 @@ repeated measurement remains section 1. JSON under `include/results/`
 | `SQLExecuteQueryOperator` | 2.875 s | 2.870 s | 2.931 s | n/a (server `INSERT…SELECT`) |
 | `SQLInsertRowsOperator` | 14.391 s | 69.152 s | **5.066 s** | none (stock; ADBC uses bulk ingest) |
 | `SQLBulkLoadOperator` | 1.802 s (`COPY`) | N/A | N/A | n/a |
-| `GenericTransfer` | 18.254 s | 81.642 s | **8.096 s** | Capability 3.002 s; AdbcArrow 3.819–4.787 s |
+| `GenericTransfer` | 18.254 s | 81.642 s | **8.096 s** | Arrow end-to-end 3.002 s; Arrow write only 3.819–4.787 s |
 
 ### DuckDB multi-engine (`bench_capability_duckdb`)
 

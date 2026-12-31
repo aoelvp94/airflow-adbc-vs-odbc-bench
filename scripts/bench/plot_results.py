@@ -37,13 +37,14 @@ ERR_COLOR = "#24292F"
 ERR_UNDERLAY = "#FFFFFF"
 LABEL_OFFSET_PT = 4
 
-# Slowest stock → fastest local path (left → right).
+# Slowest stock → fastest local path (left → right). Plain labels for readers
+# who know Airflow but not this repo's class names.
 PATH_ORDER = [
-    ("stock_generic_transfer_odbc", "Stock GT\nODBC"),
-    ("stock_generic_transfer_libpq", "Stock GT\nlibpq"),
-    ("stock_generic_transfer_adbc", "Stock GT\nADBC"),
-    ("adbc_arrow_transfer_dest_ingest", "AdbcArrow\nTransfer"),
-    ("capability_generic_transfer_adbc_columnar", "Capability\nRecordBatch"),
+    ("stock_generic_transfer_odbc", "stock GenericTransfer\nODBC"),
+    ("stock_generic_transfer_libpq", "stock GenericTransfer\nlibpq"),
+    ("stock_generic_transfer_adbc", "stock GenericTransfer\nADBC"),
+    ("adbc_arrow_transfer_dest_ingest", "Arrow write only"),
+    ("capability_generic_transfer_adbc_columnar", "Arrow end-to-end"),
     ("postgres_copy_transfer", "Postgres\nCOPY→COPY"),
 ]
 # Companion chart: ODBC dwarfs the competitive bars at README width.
@@ -151,7 +152,7 @@ def plot_transfer_compare(
         "best_stock_baseline"
     ):
         title += (
-            f"\nCapability RecordBatch is {headline['speedup_columnar_vs_best_stock']}× "
+            f"\nArrow end-to-end is {headline['speedup_columnar_vs_best_stock']}× "
             f"vs best stock GenericTransfer ({headline['best_stock_baseline']})"
         )
     fig.suptitle(title, fontsize=10, fontweight="bold", color="#24292F")
