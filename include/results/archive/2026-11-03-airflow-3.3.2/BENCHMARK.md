@@ -12,7 +12,7 @@ Three claims are kept in **separate tables** on purpose:
 
 | Item | Value |
 | --- | --- |
-| Host | Cursor cloud VM, Linux 6.12.94+ x86_64 |
+| Host | 4 vCPU / 16 GiB cloud VM, Linux 6.12.94+ x86_64 |
 | CPU | 4 vCPU, Intel Xeon (1 thread per core) |
 | Memory | 16 GiB |
 | Date | 2026-11-03 |
