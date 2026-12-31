@@ -30,19 +30,20 @@ DEFAULT_SUMMARY = REPO / "include" / "results" / "bench_capability_transfer_summ
 DEFAULT_OUT = REPO / "docs" / "images" / "transfer_compare.png"
 DEFAULT_OUT_ZOOM = REPO / "docs" / "images" / "transfer_compare_no_odbc.png"
 
-# Readable at README width (~850–900 CSS px at 2x → ~8.5 in @ 200 dpi).
-FIGSIZE = (8.5, 4.8)
+# Wider than a narrow README column so three "stock GenericTransfer" ticks clear.
+FIGSIZE = (11.5, 5.2)
 DPI = 200
 ERR_COLOR = "#24292F"
 ERR_UNDERLAY = "#FFFFFF"
 LABEL_OFFSET_PT = 4
+XTICK_FONTSIZE = 7
 
 # Slowest stock → fastest local path (left → right). Plain labels for readers
 # who know Airflow but not this repo's class names.
 PATH_ORDER = [
-    ("stock_generic_transfer_odbc", "stock GenericTransfer\nODBC"),
-    ("stock_generic_transfer_libpq", "stock GenericTransfer\nlibpq"),
-    ("stock_generic_transfer_adbc", "stock GenericTransfer\nADBC"),
+    ("stock_generic_transfer_odbc", "stock GenericTransfer\n(ODBC)"),
+    ("stock_generic_transfer_libpq", "stock GenericTransfer\n(libpq)"),
+    ("stock_generic_transfer_adbc", "stock GenericTransfer\n(ADBC)"),
     ("adbc_arrow_transfer_dest_ingest", "Arrow write only"),
     ("capability_generic_transfer_adbc_columnar", "Arrow end-to-end"),
     ("postgres_copy_transfer", "Postgres\nCOPY→COPY"),
@@ -60,7 +61,7 @@ COLORS = {
 }
 
 
-def assert_text_layout_ok(fig, *, min_gap_px: float = 1.0) -> None:
+def assert_text_layout_ok(fig, *, min_gap_px: float = 2.0) -> None:
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     fig_bbox = fig.bbox
@@ -85,7 +86,8 @@ def assert_text_layout_ok(fig, *, min_gap_px: float = 1.0) -> None:
     for name, artist in artists:
         if not artist.get_visible():
             continue
-        expand = 1.04 if ".tick" not in name else 1.0
+        # Inflate x-tick boxes so near-miss collisions fail the check.
+        expand = 1.12 if ".xtick" in name else (1.04 if ".tick" not in name else 1.0)
         bbox = artist.get_window_extent(renderer).expanded(expand, expand)
         if bbox.width <= 0 or bbox.height <= 0:
             continue
@@ -104,10 +106,9 @@ def assert_text_layout_ok(fig, *, min_gap_px: float = 1.0) -> None:
             a_name, a = items[i]
             b_name, b = items[j]
             same_ax = a_name.split(".")[0] == b_name.split(".")[0]
-            if same_ax and (
-                (".ytick" in a_name and ".ytick" in b_name)
-                or (".xtick" in a_name and ".xtick" in b_name)
-            ):
+            # Adjacent y-tick labels often share a grid line; skip those.
+            # X-tick labels must not collide.
+            if same_ax and (".ytick" in a_name and ".ytick" in b_name):
                 continue
             inter = Bbox.intersection(a, b)
             if inter is None:
@@ -157,7 +158,7 @@ def plot_transfer_compare(
         )
     fig.suptitle(title, fontsize=10, fontweight="bold", color="#24292F")
 
-    ax.bar(xs, meds, color=colors, width=0.72, edgecolor="#FFFFFF", linewidth=0.5, zorder=3)
+    ax.bar(xs, meds, color=colors, width=0.62, edgecolor="#FFFFFF", linewidth=0.5, zorder=3)
     common = dict(fmt="none", capsize=3.5, zorder=5)
     ax.errorbar(
         xs, meds, yerr=[yerr_lo, yerr_hi], ecolor=ERR_UNDERLAY, elinewidth=2.8, capthick=2.8, **common
@@ -181,7 +182,7 @@ def plot_transfer_compare(
         )
 
     ax.set_xticks(xs)
-    ax.set_xticklabels(labels, fontsize=9)
+    ax.set_xticklabels(labels, fontsize=XTICK_FONTSIZE, linespacing=1.2)
     ax.set_ylabel("Task duration (s)", fontsize=9, color="#24292F")
     ax.set_ylim(0, max(tops) * 1.22)
     ax.set_axisbelow(True)
@@ -191,10 +192,11 @@ def plot_transfer_compare(
         ax.spines[spine].set_visible(False)
     ax.spines["left"].set_color("#8B949E")
     ax.spines["bottom"].set_color("#8B949E")
-    ax.tick_params(colors="#24292F", labelsize=9)
+    ax.tick_params(axis="y", colors="#24292F", labelsize=9)
+    ax.tick_params(axis="x", colors="#24292F", labelsize=XTICK_FONTSIZE, pad=2)
 
     engine = fig.get_layout_engine()
-    engine.set(w_pad=0.04, h_pad=0.06, hspace=0.08, wspace=0.06, rect=(0, 0, 1, 0.88))
+    engine.set(w_pad=0.06, h_pad=0.1, hspace=0.12, wspace=0.08, rect=(0.02, 0.04, 0.98, 0.84))
     fig.canvas.draw()
     assert_text_layout_ok(fig)
 

@@ -1,6 +1,6 @@
 # Airflow ADBC vs traditional hooks — transfer benchmark
 
-This repo times moving one million Postgres rows through Airflow three ways:
+This repo times moving one million Postgres rows through Airflow four ways:
 stock `GenericTransfer` (the built-in transfer operator), two local Arrow
 helpers, and a native Postgres COPY→COPY reference. Same SQL, same row count,
 same machine; medians over five measured runs after one warmup.
