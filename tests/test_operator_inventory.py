@@ -1,4 +1,4 @@
-"""common.sql 2.1.1: measure real SQL/transfer operators; do not invent names."""
+"""common.sql: measure real SQL/transfer operators; do not invent names."""
 
 import pytest
 from airflow.providers.common.sql.operators.generic_transfer import GenericTransfer
@@ -16,11 +16,13 @@ from airflow.providers.common.sql.operators.sql import (
 )
 from operators.adbc_arrow_transfer import AdbcArrowTransfer
 from operators.capability_generic_transfer import CapabilityGenericTransfer
+from operators.postgres_copy_transfer import PostgresCopyTransfer
 
 
 def test_measured_operators_exist():
     assert issubclass(AdbcArrowTransfer, GenericTransfer)
     assert issubclass(CapabilityGenericTransfer, GenericTransfer)
+    assert issubclass(PostgresCopyTransfer, GenericTransfer)
     for cls in (
         SQLExecuteQueryOperator,
         SQLInsertRowsOperator,

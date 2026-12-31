@@ -1,158 +1,183 @@
-# AIP Phase-2 evidence
+# Benchmark results — Airflow 3.4.1 (2026-12-30)
 
-Measured on this repo’s compose stack. Local demo stubs only — not apache/airflow.
+Measured on this repo’s compose stack in **one session** on one machine.
+Numbers are copied from `docs/results/bench_capability_transfer_summary.json`
+(produced by `scripts/bench/run_repeated.py`). Never hand-edited.
 
-Three claims are kept in **separate tables** on purpose:
-
-1. **Postgres Adbc both-ends RecordBatch** vs stock GenericTransfer row path (**11.35×**). This is the Phase-2 capability-switch claim.
-2. **Stock ODBC / operator matrix** (libpq vs ODBC vs ADBC vs Arrow). Stock GenericTransfer ODBC is a row protocol path; it is **not** folded into the 11.35× figure.
-3. **Multi-engine Phase-2** (DuckDB ↔ DuckDB, DuckDB ↔ Postgres) using the same RecordBatch protocols.
+Nov 2026 / Airflow 3.3.2 / arrow 0.1.1 results (before AdbcHook bulk ingest)
+live only under
+[`include/results/archive/2026-11-03-airflow-3.3.2/`](include/results/archive/2026-11-03-airflow-3.3.2/)
+— do not mix them with the tables below.
 
 ## Hardware / VM
 
 | Item | Value |
 | --- | --- |
-| Host | Cursor cloud VM, Linux 6.12.94+ x86_64 |
+| Host | Cursor cloud VM, Linux 6.12.120+ x86_64 |
 | CPU | 4 vCPU, Intel Xeon (1 thread per core) |
-| Memory | 16 GiB |
-| Date | 2026-11-03 |
+| Memory | ~16 GiB |
+| Date (UTC) | 2026-12-30 |
+| Session env | `docs/results/session_env.txt` |
 
 ## Software
 
 | Item | Value |
 | --- | --- |
 | N (`BENCH_ROW_COUNT`) | **1,000,000** |
-| Airflow | 3.3.2 (`apache/airflow:3.3.2-python3.12`), LocalExecutor |
-| PostgreSQL | 18.6 (`postgres:18`) |
-| Arrow provider / AdbcHook | `apache-airflow-providers-apache-arrow` 0.1.1 |
-| common.sql | 2.1.1 (`GenericTransfer`) |
-| ADBC PostgreSQL driver | 1.12.0 |
+| Warmup / measured | 1 / **5** |
+| Airflow | 3.4.1 (`apache/airflow:3.4.1-python3.12`), LocalExecutor |
+| PostgreSQL | 18.7 (`postgres:18`) |
+| Arrow provider / AdbcHook | `apache-airflow-providers-apache-arrow` **0.2.0** (`adbc_ingest` default in `insert_rows`, #76363) |
+| common.sql | 3.2.0 (`GenericTransfer`) |
+| postgres provider | 7.1.2 (psycopg3) |
+| odbc provider | 4.13.2 |
+| standard provider | 1.22.1 |
+| ADBC PostgreSQL driver | 1.13.0 |
 | PyArrow | 25.0.1 |
-| DuckDB | 2.0.0 (file-backed; used in section 3) |
+| DuckDB | 2.0.1 |
 | ODBC | unixODBC + psqlODBC (`PostgreSQL Unicode`) via `postgres_odbc` |
 
-Timed operator tasks ran **serially** on LocalExecutor. Durations are Airflow `TaskInstance.duration` (or `BenchmarkTimer` / `SQLInsertRowsOperator.execute()` wall time). JSON under `include/results/` is gitignored; numbers are copied here.
+Timed operator tasks ran **serially** on LocalExecutor. Durations are Airflow
+`TaskInstance.duration`. Post-load verify: `COUNT(*)=N` and ordered payload
+digest vs `bench_source` (PASS on every measured run).
 
 ---
 
-## 1. Phase-2 both-ends RecordBatch (Postgres Adbc ↔ Adbc)
+## 1. Transfer compare (primary)
 
-**Do not mix ODBC GenericTransfer times into this table or into the 11.35× speedup.**
+DAG: `bench_capability_transfer`. Driver: `just bench-transfer` →
+`docs/results/bench_capability_transfer_summary.json` +
+`docs/results/bench_capability_transfer_runs.jsonl`.
 
-DAG: `bench_capability_transfer`, run `manual__2026-11-03T13:36:10.632167+00:00`. JSON: `include/results/bench_capability_transfer.json`.
+| Path | Median (s) | Min (s) | Max (s) | Mean (s) | Stdev (s) | Samples |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Stock `GenericTransfer` ODBC | 81.124 | 78.659 | 83.670 | 81.249 | 2.250 | 83.348, 83.670, 79.443, 81.124, 78.659 |
+| Stock `GenericTransfer` libpq | 18.869 | 17.869 | 20.476 | 19.151 | 1.130 | 18.376, 20.476, 18.869, 17.869, 20.167 |
+| Stock `GenericTransfer` ADBC | **8.601** | 7.954 | 8.758 | 8.458 | 0.331 | 8.758, 8.299, 8.679, 7.954, 8.601 |
+| `AdbcArrowTransfer` dest ingest | 4.010 | 3.943 | 4.108 | 4.021 | 0.075 | 4.089, 4.010, 4.108, 3.957, 3.943 |
+| `CapabilityGenericTransfer` RecordBatch | **3.088** | 3.074 | 3.292 | 3.140 | 0.094 | 3.170, 3.074, 3.076, 3.292, 3.088 |
+| `PostgresCopyTransfer` COPY→COPY | 3.124 | 2.935 | 3.469 | 3.138 | 0.205 | 3.124, 3.469, 2.935, 3.010, 3.152 |
 
-| Path | Time | Rows/s | Dest write | Verify |
-| --- | --- | --- | --- | --- |
-| Stock `GenericTransfer` Adbc → Adbc (row path) | **31.395 s** | 31,852 | `AdbcHook.insert_rows` (price stored as float8) | PASS — `COUNT(*)=1000000`, payload digest matches `bench_source` (price CAST to numeric(10,2)) |
-| `CapabilityGenericTransfer` Adbc → Adbc (both-ends RecordBatch) | **2.765 s** | 361,627 | `get_record_batches` → `adbc_ingest` | PASS — same COUNT, same digest as source |
-| `AdbcArrowTransfer` Adbc → Adbc (dest-only ingest) | **3.259 s** | 306,880 | `fetch_arrow_table` → `adbc_ingest` | PASS — same COUNT, same digest as source |
+### Headline ratios (medians)
 
-Speedup, columnar vs stock GenericTransfer (this table only): **11.35×**.
+| Comparison | Ratio |
+| --- | ---: |
+| Capability vs **best stock** (ADBC) | **2.79×** |
+| Capability vs stock libpq | 6.11× |
+| Capability vs stock ADBC | 2.79× |
+| COPY vs best stock (ADBC) | 2.75× |
 
-Post-load digest (all three dests vs `bench_source`): `n=1000000`, `sum_quantity=50504219`, `digest=15e2f3f24e6a33282fc269968622d312`. Task log: `Columnar path: both ends advertise RecordBatch read/write (AdbcArrowCapabilityAdapter -> AdbcArrowCapabilityAdapter)`.
+Best stock baseline = min(libpq, ADBC, ODBC) = **ADBC**. Charts:
+[`docs/images/transfer_compare.png`](docs/images/transfer_compare.png),
+[`docs/images/transfer_compare_no_odbc.png`](docs/images/transfer_compare_no_odbc.png).
 
-Stock `GenericTransfer` still dest-writes with `insert_rows` even when both connections are `adbc`, and that row path is the slow one (~31 s for 1e6 rows). When **both** hooks advertise RecordBatch read and write, a GenericTransfer-shaped helper can stream Arrow batches end-to-end (~2.8 s) and still land the same 1e6 rows and the same payload digest as `bench_source`. Dest-only `AdbcArrowTransfer` (`adbc_ingest` after a full Arrow table extract) is in the same ballpark (~3.3 s); it is a different claim (destination Arrow ingest, source may be row-based). Phase-2 is the both-ends capability switch.
+### What each path measures
 
----
-
-## 2. Stock ODBC / operator matrix (N = 1,000,000)
-
-DAG: `bench_sql_operators`, run `manual__2026-11-03T13:58:33.234715+00:00` (wall ~185 s including setup/verify). Same SQL / same N / same Postgres 18. JSON: `include/results/bench_operator_matrix.json` and `include/results/bench_arrow_transfer.json`.
-
-This section is the protocol × stock-operator comparison. **Stock GenericTransfer ODBC (~60.5 s) is not a Phase-2 columnar number** and is not used in the 11.35× ratio above.
-
-### SQL / load operators
-
-| Operator | PostgresHook (libpq) | OdbcHook (psqlODBC) | AdbcHook | Arrow-aware |
-| --- | --- | --- | --- | --- |
-| `SQLExecuteQueryOperator` | 2.602 s / 384,314 rows/s | 2.637 s / 379,278 rows/s | 2.905 s / 344,222 rows/s | n/a (server `INSERT...SELECT`) |
-| `SQLInsertRowsOperator` | 13.734 s / 72,810 rows/s | 58.057 s / 17,225 rows/s | 26.656 s / 37,514 rows/s | none (stock) |
-| `SQLBulkLoadOperator` | 1.689 s / 591,986 rows/s (`COPY`) | N/A (`bulk_load` NotImplementedError) | N/A (`bulk_load` NotImplementedError) | n/a |
-| `GenericTransfer` | 14.320 s / 69,834 rows/s | 60.513 s / 16,525 rows/s | 28.443 s / 35,158 rows/s | see transfer table below |
-
-Server-side `SQLExecuteQueryOperator` barely moves with hook choice. Row `insert_rows` (SQLInsertRows / GenericTransfer) is slowest on ODBC, then ADBC, then libpq. Native `COPY` is the fastest stock load on Postgres.
-
-### Transfer operators (same extract SQL)
-
-| Path | Time | Dest write |
+| Path | Extract | Dest write |
 | --- | --- | --- |
-| Stock `GenericTransfer` traditional | 14.320 s / 69,834 rows/s | `PostgresHook.insert_rows` |
-| Stock `GenericTransfer` ODBC dest | 60.513 s / 16,525 rows/s | `OdbcHook.insert_rows` (row-based; dest `price` is float8) |
-| Stock `GenericTransfer` ADBC dest | 28.443 s / 35,158 rows/s | `AdbcHook.insert_rows` (row-based; dest `price` is float8) |
-| `AdbcArrowTransfer` traditional source | 4.209 s / 237,606 rows/s | `adbc_ingest` into NUMERIC |
-| `AdbcArrowTransfer` ADBC source | 3.409 s / 293,306 rows/s | `adbc_ingest` into NUMERIC (**8.34×** vs stock ADBC GT in **this** DAG run) |
-| `CapabilityGenericTransfer` ADBC source+dest | 2.670 s / 374,553 rows/s | both-ends RecordBatch (**10.65×** vs stock ADBC GT in **this** DAG run) |
+| Stock GT libpq / ODBC / ADBC | `get_records` (Python rows) | `insert_rows` (ADBC → bulk `adbc_ingest` since 0.2.0) |
+| `AdbcArrowTransfer` | Arrow table / batches | `adbc_ingest` |
+| `CapabilityGenericTransfer` | `get_record_batches` when both ends advertise | `insert_record_batches` → `adbc_ingest` |
+| `PostgresCopyTransfer` | `COPY (sql) TO STDOUT` | `COPY table FROM STDIN` |
 
-The 10.65× in this matrix is the same code path as section 1, measured in a longer serialized DAG after ODBC/libpq work on the same VM. The dedicated three-way run in section 1 is the number cited as **11.35×**. Do not average them with ODBC GT.
-
-Post-load: `verify_operator_loads` PASS — copy-path dests match `bench_source` (`COUNT(*)=1000000` and payload digest); `SQLInsertRowsOperator` dests COUNT-only by design.
-
-Nothing skipped in this matrix except `SQLBulkLoadOperator` on ODBC/ADBC (`NotImplementedError`, documented).
+Stock GT ADBC/ODBC dest tables store `price` as `float8` (ODBC cannot bind
+float into NUMERIC; ADBC ingest of opaque Arrow decimal/string into Postgres
+`numeric` needs care — arrow-adbc#5183). Verify CAST-compares to
+`bench_source`.
 
 ---
 
-## 3. Multi-engine Phase-2 (DuckDB ↔ Postgres)
+## 2. What changed vs the archived Nov 2026 run
 
-DAG: `bench_capability_duckdb`, run `manual__2026-11-03T14:03:30.012927+00:00`. File: `/opt/airflow/include/data/bench_cap.duckdb` (not the `bench_duckdb` file). JSON: `include/results/bench_capability_duckdb.json`.
+| | Nov 2026 (archived) | This session |
+| --- | --- | --- |
+| Airflow | 3.3.2 | 3.4.1 |
+| Arrow provider | 0.1.1 | **0.2.0** (bulk ingest) |
+| Stock GT ADBC | ~28–31 s (`executemany`-style) | **~8.6 s** (bulk ingest) |
+| Stock GT libpq | ~14.3 s | ~18.9 s |
+| Capability | ~2.8 s | ~3.1 s |
+| Headline vs best stock | 11.35× vs stock ADBC only (libpq was faster but unused in the ratio) | **2.79×** vs stock ADBC (now the true best stock) |
+| COPY reference | absent | ~3.1 s |
+| Repetitions | n=1 | warmup + **n=5** |
 
-Uses `transfer_with_capabilities` (the same helper as `CapabilityGenericTransfer`) with `DuckDBArrowCapabilityAdapter` and `AdbcArrowCapabilityAdapter`. Native DuckDB `to_arrow_reader` / `from_arrow`; Postgres dest uses `adbc_ingest`.
+Capability wall time is similar; the stock ADBC baseline moved. That is the
+story.
 
-| Path | Time | Rows/s | Adapters | Verify |
-| --- | --- | --- | --- | --- |
-| DuckDB → DuckDB (columnar) | **0.428 s** | 2,335,855 | `DuckDBArrowCapabilityAdapter` → same (one connection; exclusive file lock) | PASS — DuckDB dest digest matches DuckDB source |
-| DuckDB → Postgres Adbc (columnar) | **1.989 s** | 502,726 | native DuckDB Arrow → `AdbcArrowCapabilityAdapter` | PASS — Postgres `bench_cap_ddb_to_pg` digest matches `bench_source` |
-| Postgres Adbc → DuckDB (columnar) | **0.925 s** | 1,081,540 | `AdbcArrowCapabilityAdapter` → native DuckDB Arrow | PASS — DuckDB dest digest matches DuckDB source |
-
-Same Arrow table was loaded into Postgres `bench_source` and DuckDB `bench_source` during untimed setup, so both engines start from the same 1e6 rows.
-
-Skipped: DuckDB row-path `executemany` of 1e6 Python tuples. That is not a Phase-2 baseline (`bench_duckdb` traditional insert was ~10+ minutes on this class of VM).
-
-This section is **not** the 11.35× Postgres-Adbc both-ends claim. It shows the RecordBatch protocols work across engines, not only AdbcHook ↔ AdbcHook.
+Open upstream note: apache/airflow#76921 discusses column-order bugs in
+AdbcHook bulk ingest — watch that if you rely on stock `insert_rows` with
+explicit column lists.
 
 ---
 
-## Takeaway for the AIP
+## 3. Full suite (single pass, same session)
 
-Stock `GenericTransfer` dest-writes with `insert_rows` on libpq, ODBC, and ADBC. At N=1e6 that row path is ~14 s (libpq), ~28–31 s (ADBC), ~60 s (ODBC). When **both** ends advertise RecordBatch read and write, the local helper streams Arrow batches (~2.7–2.8 s Adbc↔Adbc; ~0.4–2.0 s with DuckDB in the path) and still lands the same 1e6 rows. Faster is not fewer rows. Dest-only `AdbcArrowTransfer` remains a different claim.
+`just bench` / `./scripts/run_bench.sh` — **n=1** each. Authoritative
+repeated measurement remains section 1. JSON under `include/results/`
+(gitignored); key tables copied here.
+
+### Hook-level (Postgres)
+
+| Workload | Traditional | ADBC | Speedup |
+| --- | ---: | ---: | ---: |
+| Bulk insert | 23.806 s (`insert_rows`) | 2.015 s (`adbc_ingest`) | 11.82× |
+| Bulk select | 1.316 s (`fetchall`) | 0.757 s (Arrow table) | 1.74× |
+| Hook ETL (+10% discount) | 25.810 s | 3.486 s | 7.40× |
+
+### Stock operator matrix (`bench_sql_operators`)
+
+| Operator | PostgresHook | OdbcHook | AdbcHook | Arrow-aware |
+| --- | ---: | ---: | ---: | --- |
+| `SQLExecuteQueryOperator` | 2.875 s | 2.870 s | 2.931 s | n/a (server `INSERT…SELECT`) |
+| `SQLInsertRowsOperator` | 14.391 s | 69.152 s | **5.066 s** | none (stock; ADBC uses bulk ingest) |
+| `SQLBulkLoadOperator` | 1.802 s (`COPY`) | N/A | N/A | n/a |
+| `GenericTransfer` | 18.254 s | 81.642 s | **8.096 s** | Capability 3.002 s; AdbcArrow 3.819–4.787 s |
+
+### DuckDB multi-engine (`bench_capability_duckdb`)
+
+| Path | Time |
+| --- | ---: |
+| DuckDB → DuckDB (columnar) | 0.542 s |
+| DuckDB → Postgres Adbc | 2.602 s |
+| Postgres Adbc → DuckDB | 1.222 s |
+
+### File engines (same session)
+
+| Workload | Traditional | ADBC | Speedup |
+| --- | ---: | ---: | ---: |
+| DuckDB insert (file) | 427.291 s (`executemany`) | 0.325 s (Arrow ingest) | 1316.65× |
+| DuckDB select (file) | 0.875 s | 0.252 s | 3.48× |
+| SQLite insert (file) | 1.034 s | 0.852 s | 1.21× |
+| SQLite select (file) | 1.260 s | 0.479 s | 2.63× |
+
+---
 
 ## How to reproduce
 
 ```bash
-git clone https://github.com/aoelvp94/airflow-adbc-vs-odbc-bench.git
-cd airflow-adbc-vs-odbc-bench
-git checkout cursor/aip-phase2-odbc-duckdb-d7e8   # or main once merged
-cp .env.example .env
-grep BENCH_ROW_COUNT .env    # 1000000
-
-docker compose down -v
-docker compose up -d --build
-./scripts/wait_for_airflow.sh
-./scripts/setup_connections.sh
-
-# Section 1 (both-ends Postgres Adbc)
-docker exec "$(docker compose ps -q airflow-apiserver)" airflow dags unpause bench_capability_transfer
-docker exec "$(docker compose ps -q airflow-apiserver)" airflow dags trigger bench_capability_transfer
-
-# Section 2 (full stock operator × postgres/odbc/adbc matrix)
-docker exec "$(docker compose ps -q airflow-apiserver)" airflow dags unpause bench_sql_operators
-docker exec "$(docker compose ps -q airflow-apiserver)" airflow dags trigger bench_sql_operators
-
-# Section 3 (DuckDB multi-engine)
-docker exec "$(docker compose ps -q airflow-apiserver)" airflow dags unpause bench_capability_duckdb
-docker exec "$(docker compose ps -q airflow-apiserver)" airflow dags trigger bench_capability_duckdb
+just up
+just bench-transfer          # warmup=1, repeats=5
+just charts                  # host matplotlib
+# optional one-shot suite:
+just bench
 ```
 
-`./scripts/run_bench.sh` also triggers these DAGs (plus hook ETL / DuckDB insert-select / SQLite). Unit tests do not produce these timings: `PYTHONPATH=include pytest tests/ -q`.
+Or without just:
 
-### VM note (this run only)
+```bash
+cp .env.example .env && ./scripts/generate_env_keys.sh
+docker compose up -d --build
+./scripts/wait_for_airflow.sh && ./scripts/setup_connections.sh
+python3 scripts/bench/run_repeated.py --warmup 1 --repeats 5
+python3 scripts/bench/plot_results.py
+```
 
-On this cloud VM, Ubuntu’s **iptables-legacy FORWARD policy was DROP** while Docker programmed iptables-nft. Container-to-container TCP on the compose bridge timed out (`airflow db check` hung; api-server healthcheck failed). Host fix, not a DAG change:
+### VM note (this host)
+
+On this cloud VM, Ubuntu’s **iptables-legacy FORWARD policy was DROP** while
+Docker programmed iptables-nft. Container-to-container TCP on the compose
+bridge timed out. Host fix (not a DAG change):
 
 ```bash
 sudo iptables-legacy -P FORWARD ACCEPT
 sudo sysctl -w net.bridge.bridge-nf-call-iptables=0
-docker compose restart airflow-apiserver airflow-dag-processor
-docker compose up -d airflow-scheduler
 ```
-
-Typical Docker Desktop / systemd Docker hosts do not need this. Do not treat it as an Airflow or ADBC issue.

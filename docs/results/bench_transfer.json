@@ -1,0 +1,21 @@
+{
+  "benchmark": "bench_transfer",
+  "timestamp": "2026-12-30T21:02:03.525654",
+  "traditional": {
+    "duration_seconds": 25.81,
+    "rows_processed": 1000000,
+    "rows_per_second": 38744.79
+  },
+  "adbc": {
+    "duration_seconds": 3.486,
+    "rows_processed": 1000000,
+    "rows_per_second": 286861.61
+  },
+  "speedup": 7.4,
+  "metadata": {
+    "method": "extract_transform_load",
+    "transformation": "apply_10_percent_discount",
+    "database": "PostgreSQL 18",
+    "row_count": 1000000
+  }
+}

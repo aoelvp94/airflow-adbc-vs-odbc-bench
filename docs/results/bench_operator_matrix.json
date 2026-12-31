@@ -1,0 +1,90 @@
+{
+  "benchmark": "bench_operator_matrix",
+  "timestamp": "2026-12-30T21:06:46.990447",
+  "row_count": 1000000,
+  "sql_execute_query_operator": {
+    "postgres": {
+      "duration_seconds": 2.875,
+      "rows_processed": 1000000,
+      "rows_per_second": 347765.97
+    },
+    "odbc": {
+      "duration_seconds": 2.87,
+      "rows_processed": 1000000,
+      "rows_per_second": 348458.77
+    },
+    "adbc": {
+      "duration_seconds": 2.931,
+      "rows_processed": 1000000,
+      "rows_per_second": 341228.68
+    }
+  },
+  "sql_insert_rows_operator": {
+    "postgres": {
+      "duration_seconds": 14.391,
+      "rows_processed": 1000000,
+      "rows_per_second": 69485.9
+    },
+    "odbc": {
+      "duration_seconds": 69.152,
+      "rows_processed": 1000000,
+      "rows_per_second": 14460.89
+    },
+    "adbc": {
+      "duration_seconds": 5.066,
+      "rows_processed": 1000000,
+      "rows_per_second": 197384.61
+    }
+  },
+  "sql_bulk_load_operator": {
+    "postgres": {
+      "duration_seconds": 1.802,
+      "rows_processed": 1000000,
+      "rows_per_second": 554945.12
+    },
+    "odbc": {
+      "skipped": true,
+      "reason": "hook.bulk_load raises NotImplementedError (only PostgresHook implements COPY)"
+    },
+    "adbc": {
+      "skipped": true,
+      "reason": "hook.bulk_load raises NotImplementedError (only PostgresHook implements COPY)"
+    }
+  },
+  "generic_transfer": {
+    "postgres": {
+      "duration_seconds": 18.254,
+      "rows_processed": 1000000,
+      "rows_per_second": 54781.62
+    },
+    "odbc": {
+      "duration_seconds": 81.642,
+      "rows_processed": 1000000,
+      "rows_per_second": 12248.63
+    },
+    "adbc": {
+      "duration_seconds": 8.096,
+      "rows_processed": 1000000,
+      "rows_per_second": 123514.49
+    }
+  },
+  "adbc_arrow_transfer": {
+    "from_postgres": {
+      "duration_seconds": 4.787,
+      "rows_processed": 1000000,
+      "rows_per_second": 208915.12
+    },
+    "from_adbc": {
+      "duration_seconds": 3.819,
+      "rows_processed": 1000000,
+      "rows_per_second": 261848.51
+    }
+  },
+  "capability_generic_transfer": {
+    "adbc_both_ends": {
+      "duration_seconds": 3.002,
+      "rows_processed": 1000000,
+      "rows_per_second": 333148.55
+    }
+  }
+}

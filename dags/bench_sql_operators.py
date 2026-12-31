@@ -83,7 +83,9 @@ OP_TABLES = (
 # Tables without SERIAL so SQLBulkLoadOperator's COPY table FROM STDIN matches TSV.
 BULK_TABLES = ("bench_op_bulk_traditional",)
 
-# AdbcHook.insert_rows / OdbcHook.insert_rows cannot bind Python float into NUMERIC.
+# OdbcHook.insert_rows cannot bind Python float into NUMERIC. AdbcHook.insert_rows
+# (0.2.0 bulk ingest) also cannot COPY Arrow string/opaque-numeric into NUMERIC.
+# Keep float8 for those stock insert_rows dests; Arrow-aware paths cast to decimal.
 FLOAT8_DEST_TABLES = frozenset(
     {
         "bench_op_xfer_adbc",

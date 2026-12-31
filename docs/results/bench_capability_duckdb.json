@@ -1,0 +1,30 @@
+{
+  "benchmark": "bench_capability_duckdb",
+  "timestamp": "2026-12-30T21:09:55.597923",
+  "row_count": 1000000,
+  "capability_duckdb_to_duckdb": {
+    "duration_seconds": 0.542,
+    "rows_processed": 1000000,
+    "rows_per_second": 1845483.43
+  },
+  "capability_duckdb_to_postgres": {
+    "duration_seconds": 2.602,
+    "rows_processed": 1000000,
+    "rows_per_second": 384282.92
+  },
+  "capability_postgres_to_duckdb": {
+    "duration_seconds": 1.222,
+    "rows_processed": 1000000,
+    "rows_per_second": 818608.59
+  },
+  "stock_row_path_duckdb_insert_rows": {
+    "skipped": true,
+    "reason": "DuckDB executemany of 1e6 Python tuples is not a Phase-2 baseline (see bench_duckdb traditional insert, ~10+ min)."
+  },
+  "metadata": {
+    "layer": "operator",
+    "aip": "phase-2-local-stub-multi-engine",
+    "duckdb_file": "/opt/airflow/include/data/bench_cap.duckdb",
+    "note": "DuckDBArrowCapabilityAdapter advertises the same RecordBatchReadable/Writable protocols as the Adbc wrapper. DuckDB -> DuckDB uses one connection (exclusive file lock). DuckDB <-> Postgres streams RecordBatches without a Python row materialization. Not mixed into the Postgres Adbc both-ends 11.35x claim."
+  }
+}

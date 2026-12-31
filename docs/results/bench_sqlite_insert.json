@@ -1,0 +1,23 @@
+{
+  "benchmark": "bench_sqlite_insert",
+  "timestamp": "2026-12-30T21:17:42.718455",
+  "traditional": {
+    "duration_seconds": 1.034,
+    "rows_processed": 1000000,
+    "rows_per_second": 966755.61
+  },
+  "adbc": {
+    "duration_seconds": 0.852,
+    "rows_processed": 1000000,
+    "rows_per_second": 1173905.37
+  },
+  "speedup": 1.21,
+  "metadata": {
+    "engine": "sqlite",
+    "layer": "hook",
+    "traditional": "sqlite3 executemany",
+    "adbc": "AdbcHook / adbc_driver_sqlite Arrow ingest",
+    "path": "/opt/airflow/include/data/bench.sqlite",
+    "row_count": 1000000
+  }
+}
